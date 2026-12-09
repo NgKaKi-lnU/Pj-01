@@ -36,14 +36,13 @@
               <span id="tier-name">HATCHLING</span>
               <span>GOAL <b>4500</b></span>
             </div>
-            <div class="progress-track" role="progressbar" aria-label="Progress to victory" aria-valuemin="0" aria-valuemax="4500" aria-valuenow="0">
+            <div class="progress-track" role="progressbar" aria-label="Progress to victory" aria-valuemin="0" aria-valuemax="4500" aria-valuenow="0" aria-valuetext="0 of 4500 points">
               <span id="progress-fill"></span>
+              <span class="progress-score" id="progress-score" aria-hidden="true">0000</span>
             </div>
+            <span class="edible-hint" id="edible-hint">EDIBLE: LIZARD ONLY</span>
           </div>
-          <div class="hud-dino" aria-hidden="true">
-            <span class="pixel-dino">◢</span>
-            <span id="tier-hint">Find the little ones</span>
-          </div>
+          <button class="pause-button" id="pause-button" type="button" aria-label="Pause game" aria-pressed="false" disabled>Pause</button>
         </div>
 
         <div class="playfield">

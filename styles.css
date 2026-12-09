@@ -69,19 +69,23 @@ h1 span { color: var(--mint); }
   box-shadow: 0 22px 70px rgba(0, 0, 0, .28), 0 1px 0 rgba(255,255,255,.025) inset;
 }
 
-.hud { height: 66px; padding: 0 20px; gap: 20px; background: #192b2b; }
+.hud { min-height: 66px; padding: 8px 20px; gap: 20px; background: #192b2b; }
 .score-block { display: flex; flex-direction: column; min-width: 74px; gap: 2px; }
 .hud-label, .progress-meta, .field-label, .how-title { font: 500 9px var(--mono); letter-spacing: .1em; }
 .hud-label { color: #82948c; }
 .score-block strong { color: var(--mint); font: 600 24px/1 "DM Mono", monospace; letter-spacing: -.06em; }
-.progress-block { width: min(260px, 35%); }
+.progress-block { width: min(260px, 35%); min-width: 0; }
 .progress-meta { justify-content: space-between; margin-bottom: 7px; color: #92a39a; font-size: 9px; }
 .progress-meta span:first-child { color: #d7e8ce; }
 .progress-meta b { color: #dce8d7; font-weight: 500; }
-.progress-track { height: 5px; overflow: hidden; border-radius: 8px; background: #324644; }
-.progress-track span { display: block; width: 0; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #88cd65, #d5f17e); box-shadow: 0 0 9px rgba(183,238,118,.38); transition: width .25s ease; }
-.hud-dino { display: flex; align-items: center; gap: 8px; margin-left: auto; color: #8fa297; font-size: 10px; }
-.pixel-dino { color: #a7d86d; font-size: 19px; transform: rotate(45deg); }
+.progress-track { position: relative; height: 17px; overflow: hidden; border-radius: 8px; background: #324644; }
+#progress-fill { position: absolute; inset: 0 auto 0 0; width: 0; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #88cd65, #d5f17e); box-shadow: 0 0 9px rgba(183,238,118,.38); transition: width .25s ease; }
+.progress-score { position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; color: #f0f7e9; font: 500 8px var(--mono); text-shadow: 0 1px 3px #1a3028; }
+.edible-hint { display: block; margin-top: 4px; color: #a5c596; font: 500 8px var(--mono); letter-spacing: .035em; white-space: nowrap; }
+.pause-button { min-width: 60px; height: 32px; padding: 0 9px; border: 1px solid rgba(215,235,201,.2); border-radius: 7px; color: #d8e7d2; background: #223837; cursor: pointer; font-size: 10px; font-weight: 700; }
+.pause-button:hover:not(:disabled) { border-color: rgba(183,238,118,.55); color: var(--mint); }
+.pause-button:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
+.pause-button:disabled { opacity: .48; cursor: not-allowed; }
 
 .playfield {
   position: relative;
@@ -143,6 +147,7 @@ h1 span { color: var(--mint); }
 }
 #start-button:hover { transform: translateY(-1px); background: #c8f590; }
 #start-button:focus-visible { outline: 2px solid white; outline-offset: 3px; }
+#start-button:disabled { opacity: .65; cursor: wait; }
 .screen-tip { margin-top: 12px; color: #82988a; font: 9px var(--mono); }
 
 .joystick { display: none; position: absolute; z-index: 3; left: 18px; bottom: 20px; width: 102px; height: 102px; border: 1px solid rgba(235, 247, 221, .45); border-radius: 50%; background: rgba(35, 64, 54, .23); touch-action: none; }
@@ -171,10 +176,10 @@ h1 span { color: var(--mint); }
   }
   .intro { align-items: flex-start; flex-direction: column; gap: 0; padding: 19px 0 14px; }
   .intro-copy { max-width: 360px; margin-top: 7px; }
-  .hud { height: 59px; padding: 0 12px; gap: 11px; }
-  .hud-dino { display: none; }
+  .hud { min-height: 68px; padding: 8px 10px; gap: 8px; }
   .progress-block { width: auto; flex: 1; }
   .score-block { min-width: 69px; }
+  .pause-button { min-width: 52px; padding: 0 7px; }
   .how-to-play { flex-wrap: wrap; justify-content: flex-start; gap: 9px 16px; padding: 13px 2px; }
   .prey-legend { width: 100%; margin-left: 22px; }
   .joystick {
@@ -183,6 +188,8 @@ h1 span { color: var(--mint); }
     z-index: 20;
     left: calc(18px + env(safe-area-inset-left, 0px));
     bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    opacity: 0;
+    pointer-events: auto;
   }
 }
 
@@ -192,6 +199,8 @@ h1 span { color: var(--mint); }
   .eyebrow { font-size: 9px; }
   .hud-label, .progress-meta { font-size: 8px; }
   .score-block strong { font-size: 21px; }
+  .progress-meta { margin-bottom: 5px; }
+  .edible-hint { font-size: 7px; }
   .how-to-play { gap: 8px 11px; }
   .how-step { font-size: 9px; }
   .prey-legend { gap: 11px; margin-left: 0; justify-content: center; }

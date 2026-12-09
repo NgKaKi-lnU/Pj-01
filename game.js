@@ -10,10 +10,12 @@
   const screen = document.getElementById("screen");
   const scoreElement = document.getElementById("score");
   const tierElement = document.getElementById("tier-name");
-  const tierHint = document.getElementById("tier-hint");
   const progressFill = document.getElementById("progress-fill");
+  const progressScore = document.getElementById("progress-score");
   const progressTrack = document.querySelector(".progress-track");
+  const edibleHint = document.getElementById("edible-hint");
   const startButton = document.getElementById("start-button");
+  const pauseButton = document.getElementById("pause-button");
   const screenKicker = document.getElementById("screen-kicker");
   const screenTitle = document.getElementById("screen-title");
   const screenCopy = document.getElementById("screen-copy");
@@ -42,6 +44,8 @@
     prey: [],
     particles: [],
     mouseTarget: null,
+    touchTarget: null,
+    touchPointerId: null,
     joystick: { x: 0, y: 0, active: false, pointerId: null },
     lastFrame: 0,
     spawnClock: 0,
@@ -61,16 +65,30 @@
   function updateHud() {
     scoreElement.textContent = String(state.score).padStart(4, "0");
     tierElement.textContent = tierName();
-    tierHint.textContent = currentTier() === 1 ? "Find the little ones" : currentTier() === 2 ? "Raptors are on the menu" : "You're top of the food chain";
+    progressScore.textContent = String(state.score).padStart(4, "0");
     progressFill.style.width = `${Math.min(100, state.score / GOAL * 100)}%`;
     progressTrack.setAttribute("aria-valuenow", String(state.score));
+    progressTrack.setAttribute("aria-valuetext", `${state.score} of ${GOAL} points`);
+    edibleHint.textContent = currentTier() === 1
+      ? "EDIBLE: LIZARD ONLY"
+      : currentTier() === 2
+        ? "EDIBLE: LIZARD + RAPTOR"
+        : "EDIBLE: ALL DINOSAURS";
+  }
+
+  function updatePauseButton() {
+    const paused = state.mode === "paused";
+    pauseButton.disabled = state.mode !== "playing" && !paused;
+    pauseButton.textContent = paused ? "Resume" : "Pause";
+    pauseButton.setAttribute("aria-label", paused ? "Resume game" : "Pause game");
+    pauseButton.setAttribute("aria-pressed", String(paused));
   }
 
   function updateControlHints() {
     const touchLayout = window.matchMedia("(max-width: 760px), (pointer: coarse)").matches;
-    screenTip.textContent = touchLayout ? "Use the on-screen joystick to steer" : "Move your mouse to steer";
+    screenTip.textContent = touchLayout ? "Touch and drag anywhere in the game to steer" : "Move your mouse to steer";
     canvas.setAttribute("aria-label", touchLayout
-      ? "Playfield. Use the on-screen joystick to guide the T-Rex."
+      ? "Playfield. Touch and drag anywhere to guide the T-Rex."
       : "Playfield. Move your mouse to guide the T-Rex.");
   }
 
@@ -156,6 +174,7 @@
   }
 
   function resetGame() {
+    clearMovementInput();
     state.score = 0;
     state.player = { x: WIDTH * .48, y: HEIGHT * .53, angle: 0, scale: 1 };
     state.prey = Array.from({ length: 28 }, makePrey);
@@ -165,9 +184,11 @@
     state.mode = "playing";
     screen.classList.add("is-hidden");
     updateHud();
+    updatePauseButton();
   }
 
   function setEndScreen(won) {
+    clearMovementInput();
     state.mode = won ? "won" : "dead";
     screen.classList.remove("is-hidden");
     screenKicker.textContent = won ? "VALLEY CHAMPION" : "OOPS, BIGGER DINO";
@@ -178,6 +199,32 @@
     startButton.textContent = won ? "Play again" : "Try again";
     screenTip.textContent = won ? "A very big, very dino-sized high five" : "The bigger dinos are best avoided";
     updateHud();
+    updatePauseButton();
+  }
+
+  function pauseGame() {
+    if (state.mode !== "playing") return;
+    clearMovementInput();
+    state.mode = "paused";
+    screen.classList.remove("is-hidden");
+    screenKicker.textContent = "GAME PAUSED";
+    screenTitle.textContent = "Take a breather";
+    screenCopy.textContent = "Your score and progress are safe.";
+    startButton.textContent = "Resume game";
+    screenTip.textContent = "Resume whenever you're ready";
+    updatePauseButton();
+  }
+
+  function resumeGame() {
+    if (state.mode !== "paused") return;
+    state.mode = "playing";
+    screen.classList.add("is-hidden");
+    updatePauseButton();
+  }
+
+  function togglePause() {
+    if (state.mode === "playing") pauseGame();
+    else if (state.mode === "paused") resumeGame();
   }
 
   function worldPoint(event) {
@@ -213,6 +260,22 @@
     joystickStick.style.transform = "translate(-50%, -50%)";
   }
 
+  function clearMovementInput() {
+    state.mouseTarget = null;
+    state.touchTarget = null;
+    const touchPointerId = state.touchPointerId;
+    state.touchPointerId = null;
+    if (touchPointerId !== null && canvas.hasPointerCapture(touchPointerId)) {
+      canvas.releasePointerCapture(touchPointerId);
+    }
+
+    const joystickPointerId = state.joystick.pointerId;
+    releaseJoystick();
+    if (joystickPointerId !== null && joystick.hasPointerCapture(joystickPointerId)) {
+      joystick.releasePointerCapture(joystickPointerId);
+    }
+  }
+
   function movePlayer(delta) {
     const player = state.player;
     let directionX = 0;
@@ -223,9 +286,10 @@
       directionX = state.joystick.x;
       directionY = state.joystick.y;
       hasDirection = Math.hypot(directionX, directionY) > .08;
-    } else if (state.mouseTarget) {
-      directionX = state.mouseTarget.x - player.x;
-      directionY = state.mouseTarget.y - player.y;
+    } else if (state.touchTarget || state.mouseTarget) {
+      const target = state.touchTarget || state.mouseTarget;
+      directionX = target.x - player.x;
+      directionY = target.y - player.y;
       hasDirection = Math.hypot(directionX, directionY) > 5;
     }
 
@@ -423,12 +487,12 @@
   function frame(timestamp) {
     const delta = Math.min((timestamp - (state.lastFrame || timestamp)) / 1000, .04);
     state.lastFrame = timestamp;
-    state.worldTime += delta;
+    if (state.mode !== "paused") state.worldTime += delta;
     if (state.mode === "playing") {
       movePlayer(delta);
       updatePrey(delta);
       updateParticles(delta);
-    } else if (state.particles.length) {
+    } else if (state.mode !== "paused" && state.particles.length) {
       updateParticles(delta);
     }
     drawGame();
@@ -436,14 +500,41 @@
   }
 
   canvas.addEventListener("pointermove", (event) => {
-    if (event.pointerType === "mouse" && state.mode === "playing") {
-      state.mouseTarget = worldPoint(event);
+    if (state.mode !== "playing") return;
+    if (event.pointerType === "mouse") state.mouseTarget = worldPoint(event);
+    else if (event.pointerType === "touch" && event.pointerId === state.touchPointerId) {
+      state.touchTarget = worldPoint(event);
     }
   });
 
   canvas.addEventListener("pointerdown", (event) => {
-    if (event.pointerType === "mouse" && state.mode === "playing") {
+    if (state.mode !== "playing") return;
+    if (event.pointerType === "mouse") {
       state.mouseTarget = worldPoint(event);
+    } else if (event.pointerType === "touch" && state.touchPointerId === null) {
+      event.preventDefault();
+      state.touchPointerId = event.pointerId;
+      state.touchTarget = worldPoint(event);
+      state.mouseTarget = null;
+      canvas.setPointerCapture(event.pointerId);
+    }
+  });
+  canvas.addEventListener("pointerup", (event) => {
+    if (event.pointerId === state.touchPointerId) {
+      state.touchPointerId = null;
+      state.touchTarget = null;
+    }
+  });
+  canvas.addEventListener("pointercancel", (event) => {
+    if (event.pointerId === state.touchPointerId) {
+      state.touchPointerId = null;
+      state.touchTarget = null;
+    }
+  });
+  canvas.addEventListener("lostpointercapture", (event) => {
+    if (event.pointerId === state.touchPointerId) {
+      state.touchPointerId = null;
+      state.touchTarget = null;
     }
   });
 
@@ -461,10 +552,15 @@
   joystick.addEventListener("pointercancel", releaseJoystick);
   joystick.addEventListener("lostpointercapture", releaseJoystick);
 
-  startButton.addEventListener("click", resetGame);
+  startButton.addEventListener("click", () => {
+    if (state.mode === "paused") resumeGame();
+    else resetGame();
+  });
+  pauseButton.addEventListener("click", togglePause);
   window.addEventListener("resize", updateControlHints);
   updateControlHints();
   updateHud();
+  updatePauseButton();
   loadDinosaurSprites();
   window.requestAnimationFrame(frame);
 })();
