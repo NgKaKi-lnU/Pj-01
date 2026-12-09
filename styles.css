@@ -1,0 +1,194 @@
+:root {
+  color-scheme: dark;
+  font-family: "DM Sans", "Segoe UI", sans-serif;
+  color: #e8f0db;
+  background: #101f20;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  --mint: #b7ee76;
+  --soft-white: #e8f0db;
+  --muted: #91a29a;
+  --panel: #182b2b;
+  --line: rgba(215, 235, 201, .12);
+  --mono: "DM Mono", Consolas, monospace;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+  background:
+    radial-gradient(ellipse at 48% -15%, rgba(52, 94, 78, .36), transparent 49%),
+    #101f20;
+}
+
+button { font: inherit; }
+
+.game-shell {
+  width: min(1120px, calc(100% - 48px));
+  margin: 0 auto;
+  padding: 22px 0 15px;
+}
+
+.topbar, .wordmark, .game-tag, .intro, .hud, .progress-meta, .how-to-play,
+.how-title, .how-step, .prey-legend, .prey-legend span {
+  display: flex;
+  align-items: center;
+}
+
+.topbar { justify-content: space-between; min-height: 34px; }
+.wordmark { gap: 9px; color: var(--soft-white); text-decoration: none; font-weight: 800; font-size: 13px; letter-spacing: .12em; }
+.wordmark-light { color: #8ca398; margin-left: 3px; }
+.wordmark-icon {
+  display: grid;
+  width: 25px;
+  height: 25px;
+  place-items: center;
+  border: 1px solid rgba(183, 238, 118, .45);
+  border-radius: 6px;
+  color: var(--mint);
+  font: 700 14px "Space Grotesk", sans-serif;
+  background: rgba(183, 238, 118, .08);
+}
+.game-tag { gap: 8px; color: #9aaca1; font-size: 11px; }
+.live-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--mint); box-shadow: 0 0 12px rgba(183,238,118,.6); }
+
+.intro { justify-content: space-between; gap: 20px; padding: 22px 0 18px; }
+.eyebrow { margin: 0 0 5px; color: #a4b69d; font: 500 10px var(--mono); letter-spacing: .13em; text-transform: uppercase; }
+h1 { margin: 0; font: 700 clamp(27px, 4vw, 39px)/1.08 "Space Grotesk", sans-serif; letter-spacing: -.055em; }
+h1 span { color: var(--mint); }
+.intro-copy { max-width: 285px; margin: 12px 0 0; color: #9dad9f; font-size: 12px; line-height: 1.6; }
+
+.game-panel {
+  overflow: hidden;
+  border: 1px solid rgba(211, 235, 201, .16);
+  border-radius: 14px;
+  background: #172828;
+  box-shadow: 0 22px 70px rgba(0, 0, 0, .28), 0 1px 0 rgba(255,255,255,.025) inset;
+}
+
+.hud { height: 66px; padding: 0 20px; gap: 20px; background: #192b2b; }
+.score-block { display: flex; flex-direction: column; min-width: 74px; gap: 2px; }
+.hud-label, .progress-meta, .field-label, .how-title { font: 500 9px var(--mono); letter-spacing: .1em; }
+.hud-label { color: #82948c; }
+.score-block strong { color: var(--mint); font: 600 24px/1 "DM Mono", monospace; letter-spacing: -.06em; }
+.progress-block { width: min(260px, 35%); }
+.progress-meta { justify-content: space-between; margin-bottom: 7px; color: #92a39a; font-size: 9px; }
+.progress-meta span:first-child { color: #d7e8ce; }
+.progress-meta b { color: #dce8d7; font-weight: 500; }
+.progress-track { height: 5px; overflow: hidden; border-radius: 8px; background: #324644; }
+.progress-track span { display: block; width: 0; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #88cd65, #d5f17e); box-shadow: 0 0 9px rgba(183,238,118,.38); transition: width .25s ease; }
+.hud-dino { display: flex; align-items: center; gap: 8px; margin-left: auto; color: #8fa297; font-size: 10px; }
+.pixel-dino { color: #a7d86d; font-size: 19px; transform: rotate(45deg); }
+
+.playfield {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  aspect-ratio: 8 / 5;
+  background: #b8d9aa;
+  isolation: isolate;
+}
+#game-canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; touch-action: none; }
+.field-label {
+  position: absolute;
+  right: 15px;
+  bottom: 12px;
+  color: rgba(36, 76, 63, .63);
+  font-size: 8px;
+  pointer-events: none;
+}
+.field-label span { color: rgba(36, 76, 63, .4); }
+
+.screen {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(17, 39, 38, .14);
+  transition: opacity .2s ease, visibility .2s ease;
+}
+.screen.is-hidden { visibility: hidden; opacity: 0; pointer-events: none; }
+.screen-card {
+  width: min(350px, calc(100% - 34px));
+  padding: 25px 26px 19px;
+  border: 1px solid rgba(232, 240, 219, .27);
+  border-radius: 12px;
+  background: rgba(21, 43, 41, .93);
+  box-shadow: 0 14px 45px rgba(18, 38, 35, .28);
+  text-align: center;
+  backdrop-filter: blur(8px);
+}
+.screen-kicker { color: var(--mint); font: 500 9px var(--mono); letter-spacing: .12em; }
+.screen-card h2 { margin: 7px 0 5px; color: #eff5e8; font: 700 25px/1.1 "Space Grotesk", sans-serif; letter-spacing: -.04em; }
+.screen-card p { margin: 0 auto 15px; max-width: 270px; color: #aabbb0; font-size: 11px; line-height: 1.5; }
+#start-button {
+  display: inline-flex;
+  min-height: 37px;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 7px;
+  color: #1d3129;
+  background: var(--mint);
+  box-shadow: 0 5px 16px rgba(147, 205, 91, .2);
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 800;
+  transition: transform .15s ease, background .15s ease;
+}
+#start-button:hover { transform: translateY(-1px); background: #c8f590; }
+#start-button:focus-visible { outline: 2px solid white; outline-offset: 3px; }
+.screen-tip { margin-top: 12px; color: #82988a; font: 9px var(--mono); }
+
+.joystick { display: none; position: absolute; z-index: 3; left: 18px; bottom: 20px; width: 102px; height: 102px; border: 1px solid rgba(235, 247, 221, .45); border-radius: 50%; background: rgba(35, 64, 54, .23); touch-action: none; }
+.joystick-ring { position: absolute; inset: 15px; border: 1px dashed rgba(235, 247, 221, .28); border-radius: 50%; }
+.joystick-stick { position: absolute; top: 50%; left: 50%; width: 35px; height: 35px; border: 1px solid rgba(255,255,255,.55); border-radius: 50%; background: rgba(183, 238, 118, .84); box-shadow: 0 3px 12px rgba(0,0,0,.2); transform: translate(-50%, -50%); }
+
+.how-to-play { min-height: 59px; gap: 24px; padding: 0 4px; color: #a6b5aa; }
+.how-title { gap: 7px; color: #d1dfcc; font-size: 9px; white-space: nowrap; }
+.how-icon { display: grid; width: 16px; height: 16px; place-items: center; border: 1px solid #6f8878; border-radius: 50%; color: var(--mint); font: 500 10px "DM Sans", sans-serif; }
+.how-step { gap: 6px; font-size: 10px; white-space: nowrap; }
+.step-number { color: #6f8878; font: 9px var(--mono); }
+.how-step b { color: #d4e4d1; font-weight: 600; }
+.prey-legend { gap: 15px; margin-left: auto; }
+.prey-legend span { gap: 5px; color: #9bac9f; font-size: 9px; white-space: nowrap; }
+.prey-legend b { color: #cde0c3; font: 9px var(--mono); }
+.legend-dot { width: 7px; height: 7px; border-radius: 2px; }
+.legend-dot.lizard { background: #a4d66f; }
+.legend-dot.raptor { background: #ed9367; }
+.legend-dot.trike { background: #dbd07a; }
+.fine-print { margin: 0; padding: 5px 0 0; border-top: 1px solid rgba(215,235,201,.09); color: #72877d; text-align: center; font-size: 9px; }
+
+@media (max-width: 760px) {
+  .game-shell { width: min(100% - 28px, 600px); padding-top: 14px; }
+  .intro { align-items: flex-start; flex-direction: column; gap: 0; padding: 19px 0 14px; }
+  .intro-copy { max-width: 360px; margin-top: 7px; }
+  .hud { height: 59px; padding: 0 12px; gap: 11px; }
+  .hud-dino { display: none; }
+  .progress-block { width: auto; flex: 1; }
+  .score-block { min-width: 69px; }
+  .how-to-play { flex-wrap: wrap; justify-content: flex-start; gap: 9px 16px; padding: 13px 2px; }
+  .prey-legend { width: 100%; margin-left: 22px; }
+  .joystick { display: block; }
+}
+
+@media (max-width: 460px) {
+  .game-shell { width: calc(100% - 20px); }
+  .game-tag { font-size: 9px; }
+  .eyebrow { font-size: 9px; }
+  .hud-label, .progress-meta { font-size: 8px; }
+  .score-block strong { font-size: 21px; }
+  .how-to-play { gap: 8px 11px; }
+  .how-step { font-size: 9px; }
+  .prey-legend { gap: 11px; margin-left: 0; justify-content: center; }
+  .prey-legend span { font-size: 8px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+}

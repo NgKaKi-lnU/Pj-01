@@ -1,0 +1,458 @@
+(() => {
+  "use strict";
+
+  const WIDTH = 960;
+  const HEIGHT = 600;
+  const GOAL = 4500;
+  const canvas = document.getElementById("game-canvas");
+  const context = canvas.getContext("2d");
+  const screen = document.getElementById("screen");
+  const scoreElement = document.getElementById("score");
+  const tierElement = document.getElementById("tier-name");
+  const tierHint = document.getElementById("tier-hint");
+  const progressFill = document.getElementById("progress-fill");
+  const progressTrack = document.querySelector(".progress-track");
+  const startButton = document.getElementById("start-button");
+  const screenKicker = document.getElementById("screen-kicker");
+  const screenTitle = document.getElementById("screen-title");
+  const screenCopy = document.getElementById("screen-copy");
+  const screenTip = document.getElementById("screen-tip");
+  const joystick = document.getElementById("joystick");
+  const joystickStick = document.getElementById("joystick-stick");
+
+  const sprites = {
+    trex: [
+      "............bb",
+      "...........bwb",
+      "...bb....bbgbb",
+      "..bggb..bggggb",
+      ".bgggggbgggggb",
+      "bgggggggggggbb",
+      "bgggllggggggb.",
+      ".bbbbgggbbbb..",
+      "...b..b..b....",
+      "...b..b..b....",
+    ],
+    lizard: [
+      ".....bb.....",
+      "....bggb....",
+      ".bbbggggbbb.",
+      "bggggggggggb",
+      "bggllggggggb",
+      ".bbbbbbggbb..",
+      "....b..b.....",
+      "...b...b.....",
+    ],
+    raptor: [
+      ".........bbb..",
+      "........bwwbb.",
+      "...bb...brrrbb",
+      "..brrb.brrrrrb",
+      ".brrrrrbrrrrbb",
+      "brrrrrrrrrrrb..",
+      "brrrllrrrbb....",
+      ".bbbbbbbb......",
+      "...b..b........",
+      "..b...b........",
+    ],
+    trike: [
+      "......yy.......",
+      ".....ybbby.....",
+      "...bbbyybbbbb..",
+      "..byyyyyyyrrbb.",
+      ".brrrrrrrrrrrb.",
+      "brrrrllrrrrrrb.",
+      "brrrrrrrrrrrbb.",
+      ".bbbbbbbbb....",
+      "...b...b.......",
+      "..b....b.......",
+    ],
+  };
+
+  const colors = {
+    b: "#273d36",
+    g: "#82bd5c",
+    l: "#b7e278",
+    w: "#f7f1cf",
+    r: "#d97958",
+    y: "#eadc81",
+  };
+
+  const preyTypes = [
+    { kind: "lizard", tier: 1, points: 50, size: 31, speed: 36 },
+    { kind: "raptor", tier: 2, points: 75, size: 43, speed: 49 },
+    { kind: "trike", tier: 3, points: 100, size: 56, speed: 25 },
+  ];
+
+  const state = {
+    mode: "ready",
+    score: 0,
+    player: { x: 420, y: 310, angle: 0, scale: 1 },
+    prey: [],
+    particles: [],
+    mouseTarget: null,
+    joystick: { x: 0, y: 0, active: false, pointerId: null },
+    lastFrame: 0,
+    spawnClock: 0,
+    worldTime: 0,
+  };
+
+  function currentTier() {
+    if (state.score >= 2000) return 3;
+    if (state.score >= 1000) return 2;
+    return 1;
+  }
+
+  function tierName() {
+    return ["", "HATCHLING", "GROWING", "APEX"][currentTier()];
+  }
+
+  function updateHud() {
+    scoreElement.textContent = String(state.score).padStart(4, "0");
+    tierElement.textContent = tierName();
+    tierHint.textContent = currentTier() === 1 ? "Find the little ones" : currentTier() === 2 ? "Raptors are on the menu" : "You're top of the food chain";
+    progressFill.style.width = `${Math.min(100, state.score / GOAL * 100)}%`;
+    progressTrack.setAttribute("aria-valuenow", String(state.score));
+  }
+
+  function updateControlHints() {
+    const touchLayout = window.matchMedia("(max-width: 760px), (pointer: coarse)").matches;
+    screenTip.textContent = touchLayout ? "Use the on-screen joystick to steer" : "Move your mouse to steer";
+    canvas.setAttribute("aria-label", touchLayout
+      ? "Playfield. Use the on-screen joystick to guide the T-Rex."
+      : "Playfield. Move your mouse to guide the T-Rex.");
+  }
+
+  function randomBetween(min, max) {
+    return min + Math.random() * (max - min);
+  }
+
+  function makePrey() {
+    const roll = Math.random();
+    const type = roll < 0.48 ? preyTypes[0] : roll < 0.81 ? preyTypes[1] : preyTypes[2];
+    const angle = randomBetween(0, Math.PI * 2);
+    return {
+      ...type,
+      x: randomBetween(40, WIDTH - 40),
+      y: randomBetween(45, HEIGHT - 45),
+      angle,
+      turnTimer: randomBetween(.4, 2.4),
+      phase: randomBetween(0, Math.PI * 2),
+    };
+  }
+
+  function resetGame() {
+    state.score = 0;
+    state.player = { x: WIDTH * .48, y: HEIGHT * .53, angle: 0, scale: 1 };
+    state.prey = Array.from({ length: 28 }, makePrey);
+    state.particles = [];
+    state.mouseTarget = null;
+    state.spawnClock = 0;
+    state.mode = "playing";
+    screen.classList.add("is-hidden");
+    updateHud();
+  }
+
+  function setEndScreen(won) {
+    state.mode = won ? "won" : "dead";
+    screen.classList.remove("is-hidden");
+    screenKicker.textContent = won ? "VALLEY CHAMPION" : "OOPS, BIGGER DINO";
+    screenTitle.textContent = won ? "You did it!" : "That's a wrap!";
+    screenCopy.textContent = won
+      ? "The whole valley knows your name. You're one mighty T-Rex!"
+      : `You munched your way to ${state.score} points. Try dodging the bigger dinos next time!`;
+    startButton.textContent = won ? "Play again" : "Try again";
+    screenTip.textContent = won ? "A very big, very dino-sized high five" : "The bigger dinos are best avoided";
+    updateHud();
+  }
+
+  function worldPoint(event) {
+    const bounds = canvas.getBoundingClientRect();
+    return {
+      x: (event.clientX - bounds.left) / bounds.width * WIDTH,
+      y: (event.clientY - bounds.top) / bounds.height * HEIGHT,
+    };
+  }
+
+  function setJoystick(event) {
+    const bounds = joystick.getBoundingClientRect();
+    const centerX = bounds.left + bounds.width / 2;
+    const centerY = bounds.top + bounds.height / 2;
+    const maxDistance = bounds.width * .32;
+    const dx = event.clientX - centerX;
+    const dy = event.clientY - centerY;
+    const distance = Math.hypot(dx, dy);
+    const ratio = distance > maxDistance ? maxDistance / distance : 1;
+    const knobX = dx * ratio;
+    const knobY = dy * ratio;
+    state.joystick.x = knobX / maxDistance;
+    state.joystick.y = knobY / maxDistance;
+    joystickStick.style.transform = `translate(calc(-50% + ${knobX}px), calc(-50% + ${knobY}px))`;
+  }
+
+  function releaseJoystick(event) {
+    if (event && state.joystick.pointerId !== event.pointerId) return;
+    state.joystick.active = false;
+    state.joystick.pointerId = null;
+    state.joystick.x = 0;
+    state.joystick.y = 0;
+    joystickStick.style.transform = "translate(-50%, -50%)";
+  }
+
+  function movePlayer(delta) {
+    const player = state.player;
+    let directionX = 0;
+    let directionY = 0;
+    let hasDirection = false;
+
+    if (state.joystick.active) {
+      directionX = state.joystick.x;
+      directionY = state.joystick.y;
+      hasDirection = Math.hypot(directionX, directionY) > .08;
+    } else if (state.mouseTarget) {
+      directionX = state.mouseTarget.x - player.x;
+      directionY = state.mouseTarget.y - player.y;
+      hasDirection = Math.hypot(directionX, directionY) > 5;
+    }
+
+    if (hasDirection) {
+      const length = Math.hypot(directionX, directionY);
+      directionX /= length;
+      directionY /= length;
+      player.angle = Math.atan2(directionY, directionX);
+      const speed = state.joystick.active ? 250 : 220;
+      player.x += directionX * speed * delta;
+      player.y += directionY * speed * delta;
+    }
+    player.x = Math.max(34, Math.min(WIDTH - 34, player.x));
+    player.y = Math.max(37, Math.min(HEIGHT - 37, player.y));
+    player.scale = 1 + Math.min(state.score / GOAL, 1) * .43;
+  }
+
+  function addParticles(x, y, color, count) {
+    for (let i = 0; i < count; i += 1) {
+      const angle = randomBetween(0, Math.PI * 2);
+      const speed = randomBetween(28, 110);
+      state.particles.push({
+        x, y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        life: randomBetween(.28, .65),
+        maxLife: .65,
+        color,
+        size: randomBetween(2, 5),
+      });
+    }
+  }
+
+  function updatePrey(delta) {
+    state.spawnClock += delta;
+    if (state.prey.length < 28 && state.spawnClock > .7) {
+      state.prey.push(makePrey());
+      state.spawnClock = 0;
+    }
+
+    const player = state.player;
+    for (let i = state.prey.length - 1; i >= 0; i -= 1) {
+      const prey = state.prey[i];
+      prey.turnTimer -= delta;
+      if (prey.turnTimer <= 0) {
+        prey.angle += randomBetween(-1.25, 1.25);
+        prey.turnTimer = randomBetween(.8, 2.5);
+      }
+
+      const dxToPlayer = prey.x - player.x;
+      const dyToPlayer = prey.y - player.y;
+      const distanceToPlayer = Math.hypot(dxToPlayer, dyToPlayer) || 1;
+      if (prey.tier > currentTier() && distanceToPlayer < 135) {
+        const fleeAngle = Math.atan2(dyToPlayer, dxToPlayer);
+        prey.angle += Math.atan2(Math.sin(fleeAngle - prey.angle), Math.cos(fleeAngle - prey.angle)) * Math.min(delta * 2.7, 1);
+      }
+
+      prey.x += Math.cos(prey.angle) * prey.speed * delta;
+      prey.y += Math.sin(prey.angle) * prey.speed * delta;
+      if (prey.x < 22 || prey.x > WIDTH - 22) prey.angle = Math.PI - prey.angle;
+      if (prey.y < 26 || prey.y > HEIGHT - 26) prey.angle = -prey.angle;
+      prey.x = Math.max(22, Math.min(WIDTH - 22, prey.x));
+      prey.y = Math.max(26, Math.min(HEIGHT - 26, prey.y));
+
+      const collisionDistance = player.scale * 20 + prey.size * .37;
+      if (distanceToPlayer < collisionDistance) {
+        if (prey.tier <= currentTier()) {
+          state.score += prey.points;
+          addParticles(prey.x, prey.y, prey.kind === "lizard" ? "#b7e278" : prey.kind === "raptor" ? "#f29b72" : "#eadd83", 12);
+          state.prey.splice(i, 1);
+          updateHud();
+          if (state.score >= GOAL) {
+            setEndScreen(true);
+            return;
+          }
+        } else {
+          addParticles(player.x, player.y, "#edf2cd", 18);
+          setEndScreen(false);
+          return;
+        }
+      }
+    }
+  }
+
+  function updateParticles(delta) {
+    for (let i = state.particles.length - 1; i >= 0; i -= 1) {
+      const particle = state.particles[i];
+      particle.x += particle.vx * delta;
+      particle.y += particle.vy * delta;
+      particle.life -= delta;
+      if (particle.life <= 0) state.particles.splice(i, 1);
+    }
+  }
+
+  function drawBackground() {
+    const sky = context.createLinearGradient(0, 0, 0, HEIGHT);
+    sky.addColorStop(0, "#c8e5ae");
+    sky.addColorStop(.64, "#b0d79d");
+    sky.addColorStop(1, "#83bc81");
+    context.fillStyle = sky;
+    context.fillRect(0, 0, WIDTH, HEIGHT);
+
+    context.fillStyle = "rgba(244, 241, 185, .54)";
+    context.beginPath();
+    context.arc(794, 112, 42, 0, Math.PI * 2);
+    context.fill();
+
+    context.fillStyle = "#a3cf9c";
+    context.beginPath();
+    context.moveTo(0, 300);
+    context.lineTo(112, 188);
+    context.lineTo(202, 300);
+    context.lineTo(326, 152);
+    context.lineTo(461, 315);
+    context.lineTo(598, 190);
+    context.lineTo(759, 315);
+    context.lineTo(882, 203);
+    context.lineTo(960, 286);
+    context.lineTo(960, 600);
+    context.lineTo(0, 600);
+    context.fill();
+
+    context.fillStyle = "#8fc28c";
+    context.beginPath();
+    context.moveTo(0, 361);
+    context.quadraticCurveTo(199, 300, 372, 380);
+    context.quadraticCurveTo(585, 455, 764, 365);
+    context.quadraticCurveTo(868, 320, 960, 375);
+    context.lineTo(960, 600);
+    context.lineTo(0, 600);
+    context.fill();
+
+    for (let i = 0; i < 85; i += 1) {
+      const x = (i * 127 + 41) % WIDTH;
+      const y = 357 + (i * 71 % 225);
+      context.fillStyle = i % 3 === 0 ? "rgba(43, 105, 78, .13)" : "rgba(239, 237, 167, .22)";
+      context.fillRect(x, y, i % 4 === 0 ? 4 : 2, i % 4 === 0 ? 4 : 2);
+    }
+
+    drawPlant(50, 498, 1.2);
+    drawPlant(885, 445, .86);
+    drawPlant(700, 555, 1.05);
+    drawPlant(240, 557, .7);
+  }
+
+  function drawPlant(x, y, scale) {
+    context.fillStyle = "#477a60";
+    context.fillRect(x - 2 * scale, y - 25 * scale, 4 * scale, 27 * scale);
+    context.fillRect(x - 11 * scale, y - 20 * scale, 10 * scale, 4 * scale);
+    context.fillRect(x + 2 * scale, y - 14 * scale, 12 * scale, 4 * scale);
+    context.fillRect(x - 15 * scale, y - 24 * scale, 5 * scale, 5 * scale);
+    context.fillRect(x + 10 * scale, y - 18 * scale, 5 * scale, 5 * scale);
+    context.fillStyle = "#8cbd70";
+    context.fillRect(x - 12 * scale, y - 25 * scale, 6 * scale, 3 * scale);
+    context.fillRect(x + 5 * scale, y - 17 * scale, 7 * scale, 3 * scale);
+  }
+
+  function drawSprite(sprite, x, y, width, angle, flip) {
+    const rows = sprites[sprite];
+    const columns = Math.max(...rows.map((row) => row.length));
+    const cell = width / columns;
+    const height = rows.length * cell;
+    context.save();
+    context.translate(x, y);
+    context.rotate(angle);
+    if (flip) context.scale(-1, 1);
+    for (let row = 0; row < rows.length; row += 1) {
+      for (let column = 0; column < rows[row].length; column += 1) {
+        const key = rows[row][column];
+        if (key !== ".") {
+          context.fillStyle = colors[key];
+          context.fillRect(-width / 2 + column * cell, -height / 2 + row * cell, cell + .25, cell + .25);
+        }
+      }
+    }
+    context.restore();
+  }
+
+  function drawGame() {
+    drawBackground();
+    for (const prey of state.prey) {
+      const isFacingLeft = Math.cos(prey.angle) < 0;
+      drawSprite(prey.kind, prey.x, prey.y + Math.sin(state.worldTime * 4 + prey.phase) * 2, prey.size, 0, isFacingLeft);
+    }
+
+    const player = state.player;
+    if (state.mode !== "dead") {
+      drawSprite("trex", player.x, player.y + Math.sin(state.worldTime * 5) * 2, 53 * player.scale, player.angle * .14, Math.cos(player.angle) < 0);
+    }
+    for (const particle of state.particles) {
+      context.globalAlpha = Math.max(0, particle.life / particle.maxLife);
+      context.fillStyle = particle.color;
+      context.fillRect(particle.x, particle.y, particle.size, particle.size);
+    }
+    context.globalAlpha = 1;
+  }
+
+  function frame(timestamp) {
+    const delta = Math.min((timestamp - (state.lastFrame || timestamp)) / 1000, .04);
+    state.lastFrame = timestamp;
+    state.worldTime += delta;
+    if (state.mode === "playing") {
+      movePlayer(delta);
+      updatePrey(delta);
+      updateParticles(delta);
+    } else if (state.particles.length) {
+      updateParticles(delta);
+    }
+    drawGame();
+    window.requestAnimationFrame(frame);
+  }
+
+  canvas.addEventListener("pointermove", (event) => {
+    if (event.pointerType === "mouse" && state.mode === "playing") {
+      state.mouseTarget = worldPoint(event);
+    }
+  });
+
+  canvas.addEventListener("pointerdown", (event) => {
+    if (event.pointerType === "mouse" && state.mode === "playing") {
+      state.mouseTarget = worldPoint(event);
+    }
+  });
+
+  joystick.addEventListener("pointerdown", (event) => {
+    event.preventDefault();
+    state.joystick.active = true;
+    state.joystick.pointerId = event.pointerId;
+    joystick.setPointerCapture(event.pointerId);
+    setJoystick(event);
+  });
+  joystick.addEventListener("pointermove", (event) => {
+    if (state.joystick.active && state.joystick.pointerId === event.pointerId) setJoystick(event);
+  });
+  joystick.addEventListener("pointerup", releaseJoystick);
+  joystick.addEventListener("pointercancel", releaseJoystick);
+  joystick.addEventListener("lostpointercapture", releaseJoystick);
+
+  startButton.addEventListener("click", resetGame);
+  window.addEventListener("resize", updateControlHints);
+  updateControlHints();
+  updateHud();
+  window.requestAnimationFrame(frame);
+})();

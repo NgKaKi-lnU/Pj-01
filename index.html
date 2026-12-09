@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#172b2b">
+    <title>Dino Bloom — Eat, grow, survive</title>
+    <link rel="stylesheet" href="styles.css">
+  </head>
+  <body>
+    <main class="game-shell">
+      <header class="topbar">
+        <a class="wordmark" href="#" aria-label="Dino Bloom home">
+          <span class="wordmark-icon" aria-hidden="true">D</span>
+          <span>DINO<span class="wordmark-light">BLOOM</span></span>
+        </a>
+        <div class="game-tag"><span class="live-dot"></span> A prehistoric little adventure</div>
+      </header>
+
+      <section class="intro" aria-labelledby="game-title">
+        <div>
+          <p class="eyebrow">A tiny T-Rex with a big appetite</p>
+          <h1 id="game-title">Eat. Grow. <span>Survive.</span></h1>
+        </div>
+        <p class="intro-copy">Start small, snack smart, and become the biggest dino in the valley.</p>
+      </section>
+
+      <section class="game-panel" aria-label="Dinosaur game">
+        <div class="hud">
+          <div class="score-block">
+            <span class="hud-label">YOUR SCORE</span>
+            <strong id="score">0000</strong>
+          </div>
+          <div class="progress-block">
+            <div class="progress-meta">
+              <span id="tier-name">HATCHLING</span>
+              <span>GOAL <b>4500</b></span>
+            </div>
+            <div class="progress-track" role="progressbar" aria-label="Progress to victory" aria-valuemin="0" aria-valuemax="4500" aria-valuenow="0">
+              <span id="progress-fill"></span>
+            </div>
+          </div>
+          <div class="hud-dino" aria-hidden="true">
+            <span class="pixel-dino">◢</span>
+            <span id="tier-hint">Find the little ones</span>
+          </div>
+        </div>
+
+        <div class="playfield">
+          <canvas id="game-canvas" width="960" height="600" aria-label="Playfield. Move your mouse to guide the T-Rex."></canvas>
+          <div class="screen" id="screen">
+            <div class="screen-card">
+              <span class="screen-kicker" id="screen-kicker">WELCOME TO THE VALLEY</span>
+              <h2 id="screen-title">Ready, dino?</h2>
+              <p id="screen-copy">Eat lizards to grow. Watch out for anything bigger than you!</p>
+              <button id="start-button" type="button">Start munching <span aria-hidden="true">→</span></button>
+              <div class="screen-tip" id="screen-tip">Move your mouse to steer</div>
+            </div>
+          </div>
+          <div class="joystick" id="joystick" aria-label="Touch joystick">
+            <span class="joystick-ring"></span>
+            <span class="joystick-stick" id="joystick-stick"></span>
+          </div>
+          <div class="field-label">FERN VALLEY <span>—</span> DAY 01</div>
+        </div>
+      </section>
+
+      <footer class="how-to-play">
+        <div class="how-title"><span class="how-icon">?</span><span>HOW TO PLAY</span></div>
+        <div class="how-step"><span class="step-number">01</span><span><b>Move</b> to guide your T-Rex</span></div>
+        <div class="how-step"><span class="step-number">02</span><span><b>Eat</b> dinos smaller than you</span></div>
+        <div class="how-step"><span class="step-number">03</span><span><b>Grow</b> to 4,500 and win</span></div>
+        <div class="prey-legend" aria-label="Dinosaur points">
+          <span><i class="legend-dot lizard"></i> Lizard <b>+50</b></span>
+          <span><i class="legend-dot raptor"></i> Raptor <b>+75</b></span>
+          <span><i class="legend-dot trike"></i> Trike <b>+100</b></span>
+        </div>
+      </footer>
+      <p class="fine-print">A cozy little survival game. No dinos were munched in the making of it. (Probably.)</p>
+    </main>
+    <script src="game.js"></script>
+  </body>
+</html>
