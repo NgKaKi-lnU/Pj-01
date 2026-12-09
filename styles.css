@@ -174,7 +174,7 @@ h1 span { color: var(--mint); }
   .score-block { min-width: 69px; }
   .how-to-play { flex-wrap: wrap; justify-content: flex-start; gap: 9px 16px; padding: 13px 2px; }
   .prey-legend { width: 100%; margin-left: 22px; }
-  .joystick { display: block; }
+  .joystick { display: block; bottom: 12px; }
 }
 
 @media (max-width: 460px) {
