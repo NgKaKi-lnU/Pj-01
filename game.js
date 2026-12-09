@@ -6,6 +6,7 @@
   const GOAL = 4500;
   const canvas = document.getElementById("game-canvas");
   const context = canvas.getContext("2d");
+  context.imageSmoothingEnabled = false;
   const screen = document.getElementById("screen");
   const scoreElement = document.getElementById("score");
   const tierElement = document.getElementById("tier-name");
@@ -20,63 +21,13 @@
   const joystick = document.getElementById("joystick");
   const joystickStick = document.getElementById("joystick-stick");
 
-  const sprites = {
-    trex: [
-      "............bb",
-      "...........bwb",
-      "...bb....bbgbb",
-      "..bggb..bggggb",
-      ".bgggggbgggggb",
-      "bgggggggggggbb",
-      "bgggllggggggb.",
-      ".bbbbgggbbbb..",
-      "...b..b..b....",
-      "...b..b..b....",
-    ],
-    lizard: [
-      ".....bb.....",
-      "....bggb....",
-      ".bbbggggbbb.",
-      "bggggggggggb",
-      "bggllggggggb",
-      ".bbbbbbggbb..",
-      "....b..b.....",
-      "...b...b.....",
-    ],
-    raptor: [
-      ".........bbb..",
-      "........bwwbb.",
-      "...bb...brrrbb",
-      "..brrb.brrrrrb",
-      ".brrrrrbrrrrbb",
-      "brrrrrrrrrrrb..",
-      "brrrllrrrbb....",
-      ".bbbbbbbb......",
-      "...b..b........",
-      "..b...b........",
-    ],
-    trike: [
-      "......yy.......",
-      ".....ybbby.....",
-      "...bbbyybbbbb..",
-      "..byyyyyyyrrbb.",
-      ".brrrrrrrrrrrb.",
-      "brrrrllrrrrrrb.",
-      "brrrrrrrrrrrbb.",
-      ".bbbbbbbbb....",
-      "...b...b.......",
-      "..b....b.......",
-    ],
+  const spriteDefinitions = {
+    trex: { src: "assets/dinos/trex.png", facesLeft: true },
+    lizard: { src: "assets/dinos/lizard.png", facesLeft: false },
+    raptor: { src: "assets/dinos/microraptor.png", facesLeft: false },
+    trike: { src: "assets/dinos/triceratops.png", facesLeft: true },
   };
-
-  const colors = {
-    b: "#273d36",
-    g: "#82bd5c",
-    l: "#b7e278",
-    w: "#f7f1cf",
-    r: "#d97958",
-    y: "#eadc81",
-  };
+  const spriteAssets = {};
 
   const preyTypes = [
     { kind: "lizard", tier: 1, points: 50, size: 31, speed: 36 },
@@ -121,6 +72,69 @@
     canvas.setAttribute("aria-label", touchLayout
       ? "Playfield. Use the on-screen joystick to guide the T-Rex."
       : "Playfield. Move your mouse to guide the T-Rex.");
+  }
+
+  function findOpaqueBounds(image) {
+    const scanCanvas = document.createElement("canvas");
+    scanCanvas.width = image.naturalWidth;
+    scanCanvas.height = image.naturalHeight;
+    const scanContext = scanCanvas.getContext("2d", { willReadFrequently: true });
+    if (!scanContext) throw new Error("Unable to inspect dinosaur image transparency.");
+    scanContext.drawImage(image, 0, 0);
+
+    const pixels = scanContext.getImageData(0, 0, scanCanvas.width, scanCanvas.height).data;
+    let left = scanCanvas.width;
+    let top = scanCanvas.height;
+    let right = -1;
+    let bottom = -1;
+    for (let offset = 3; offset < pixels.length; offset += 4) {
+      if (pixels[offset] > 8) {
+        const pixel = (offset - 3) / 4;
+        const x = pixel % scanCanvas.width;
+        const y = Math.floor(pixel / scanCanvas.width);
+        left = Math.min(left, x);
+        top = Math.min(top, y);
+        right = Math.max(right, x);
+        bottom = Math.max(bottom, y);
+      }
+    }
+
+    if (right < left || bottom < top) throw new Error("Dinosaur image contains no visible pixels.");
+    return { x: left, y: top, width: right - left + 1, height: bottom - top + 1 };
+  }
+
+  function loadDinosaurSprites() {
+    startButton.disabled = true;
+    screenCopy.textContent = "Loading dinosaur art...";
+
+    const loads = Object.entries(spriteDefinitions).map(([name, definition]) => new Promise((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => {
+        try {
+          spriteAssets[name] = {
+            image,
+            bounds: findOpaqueBounds(image),
+            facesLeft: definition.facesLeft,
+          };
+          resolve();
+        } catch (error) {
+          reject(error);
+        }
+      };
+      image.onerror = () => reject(new Error(`Unable to load dinosaur image: ${definition.src}`));
+      image.src = definition.src;
+    }));
+
+    Promise.all(loads).then(() => {
+      startButton.disabled = false;
+      screenCopy.textContent = "Eat lizards to grow. Watch out for anything bigger than you!";
+    }).catch((error) => {
+      screenKicker.textContent = "ART LOAD ERROR";
+      screenTitle.textContent = "The dinosaurs are missing";
+      screenCopy.textContent = "Unable to load the dinosaur art. Check the image files and reload.";
+      screenTip.textContent = "The game is unavailable until the art loads";
+      console.error("Dinosaur image loading failed.", error);
+    });
   }
 
   function randomBetween(min, max) {
@@ -369,24 +383,19 @@
     context.fillRect(x + 5 * scale, y - 17 * scale, 7 * scale, 3 * scale);
   }
 
-  function drawSprite(sprite, x, y, width, angle, flip) {
-    const rows = sprites[sprite];
-    const columns = Math.max(...rows.map((row) => row.length));
-    const cell = width / columns;
-    const height = rows.length * cell;
+  function drawSprite(name, x, y, width, angle, facingLeft) {
+    const sprite = spriteAssets[name];
+    const { bounds } = sprite;
+    const height = width * bounds.height / bounds.width;
     context.save();
     context.translate(x, y);
     context.rotate(angle);
-    if (flip) context.scale(-1, 1);
-    for (let row = 0; row < rows.length; row += 1) {
-      for (let column = 0; column < rows[row].length; column += 1) {
-        const key = rows[row][column];
-        if (key !== ".") {
-          context.fillStyle = colors[key];
-          context.fillRect(-width / 2 + column * cell, -height / 2 + row * cell, cell + .25, cell + .25);
-        }
-      }
-    }
+    if (sprite.facesLeft !== facingLeft) context.scale(-1, 1);
+    context.drawImage(
+      sprite.image,
+      bounds.x, bounds.y, bounds.width, bounds.height,
+      -width / 2, -height / 2, width, height,
+    );
     context.restore();
   }
 
@@ -394,12 +403,14 @@
     drawBackground();
     for (const prey of state.prey) {
       const isFacingLeft = Math.cos(prey.angle) < 0;
-      drawSprite(prey.kind, prey.x, prey.y + Math.sin(state.worldTime * 4 + prey.phase) * 2, prey.size, 0, isFacingLeft);
+      if (spriteAssets[prey.kind]) {
+        drawSprite(prey.kind, prey.x, prey.y + Math.sin(state.worldTime * 4 + prey.phase) * 2, prey.size, 0, isFacingLeft);
+      }
     }
 
     const player = state.player;
-    if (state.mode !== "dead") {
-      drawSprite("trex", player.x, player.y + Math.sin(state.worldTime * 5) * 2, 53 * player.scale, player.angle * .14, Math.cos(player.angle) < 0);
+    if (state.mode !== "dead" && spriteAssets.trex) {
+      drawSprite("trex", player.x, player.y + Math.sin(state.worldTime * 5) * 2, 70 * player.scale, player.angle * .14, Math.cos(player.angle) < 0);
     }
     for (const particle of state.particles) {
       context.globalAlpha = Math.max(0, particle.life / particle.maxLife);
@@ -454,5 +465,6 @@
   window.addEventListener("resize", updateControlHints);
   updateControlHints();
   updateHud();
+  loadDinosaurSprites();
   window.requestAnimationFrame(frame);
 })();

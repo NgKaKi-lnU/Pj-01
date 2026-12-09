@@ -165,7 +165,10 @@ h1 span { color: var(--mint); }
 .fine-print { margin: 0; padding: 5px 0 0; border-top: 1px solid rgba(215,235,201,.09); color: #72877d; text-align: center; font-size: 9px; }
 
 @media (max-width: 760px) {
-  .game-shell { width: min(100% - 28px, 600px); padding-top: 14px; }
+  .game-shell {
+    width: min(calc(100% - 28px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)), 600px);
+    padding-top: calc(14px + env(safe-area-inset-top, 0px));
+  }
   .intro { align-items: flex-start; flex-direction: column; gap: 0; padding: 19px 0 14px; }
   .intro-copy { max-width: 360px; margin-top: 7px; }
   .hud { height: 59px; padding: 0 12px; gap: 11px; }
@@ -174,7 +177,13 @@ h1 span { color: var(--mint); }
   .score-block { min-width: 69px; }
   .how-to-play { flex-wrap: wrap; justify-content: flex-start; gap: 9px 16px; padding: 13px 2px; }
   .prey-legend { width: 100%; margin-left: 22px; }
-  .joystick { display: block; bottom: 12px; }
+  .joystick {
+    display: block;
+    position: fixed;
+    z-index: 20;
+    left: calc(18px + env(safe-area-inset-left, 0px));
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  }
 }
 
 @media (max-width: 460px) {

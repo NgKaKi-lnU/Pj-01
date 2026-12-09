@@ -8,4 +8,4 @@ Open `index.html` in a modern browser. Move the mouse to steer on desktop, or us
 
 Lizards are worth 50 points, raptors 75, and triceratops 100. Raptors become edible at 1,000 points; triceratops at 2,000. Touching a dinosaur above your current growth tier ends the run. Reach 4,500 to win.
 
-The game uses original canvas-drawn pixel art and has no build step or external runtime dependencies.
+The game uses the supplied transparent dinosaur PNGs with a canvas-drawn valley background, and has no build step or external runtime dependencies.
