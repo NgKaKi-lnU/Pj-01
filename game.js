@@ -36,6 +36,11 @@
     { kind: "raptor", tier: 2, points: 75, size: 43, speed: 49 },
     { kind: "trike", tier: 3, points: 100, size: 56, speed: 25 },
   ];
+  const spawnWeightsByTier = [
+    [0.7, 0.25, 0.05],
+    [0.4, 0.35, 0.25],
+    [1 / 3, 1 / 3, 1 / 3],
+  ];
 
   const state = {
     mode: "ready",
@@ -159,9 +164,15 @@
     return min + Math.random() * (max - min);
   }
 
+  function choosePreyType(tier, roll) {
+    const weights = spawnWeightsByTier[tier - 1];
+    if (roll < weights[0]) return preyTypes[0];
+    if (roll < weights[0] + weights[1]) return preyTypes[1];
+    return preyTypes[2];
+  }
+
   function makePrey() {
-    const roll = Math.random();
-    const type = roll < 0.48 ? preyTypes[0] : roll < 0.81 ? preyTypes[1] : preyTypes[2];
+    const type = choosePreyType(currentTier(), Math.random());
     const angle = randomBetween(0, Math.PI * 2);
     return {
       ...type,
@@ -323,6 +334,64 @@
     }
   }
 
+  function distanceBetween(first, second) {
+    return Math.hypot(first.x - second.x, first.y - second.y);
+  }
+
+  function steerToward(prey, target, delta, fleeing) {
+    const targetAngle = Math.atan2(target.y - prey.y, target.x - prey.x) + (fleeing ? Math.PI : 0);
+    const angleDifference = Math.atan2(
+      Math.sin(targetAngle - prey.angle),
+      Math.cos(targetAngle - prey.angle),
+    );
+    prey.angle += angleDifference * Math.min(delta * (fleeing ? 12 : 2.7), 1);
+  }
+
+  function nearestThreat(prey, player, playerTier) {
+    let target = null;
+    let nearestDistance = 135;
+    const playerIsThreat = prey.kind === "lizard" || playerTier > prey.tier;
+    if (playerIsThreat) {
+      const distance = distanceBetween(prey, player);
+      if (distance < nearestDistance) {
+        target = player;
+        nearestDistance = distance;
+      }
+    }
+
+    for (const other of state.prey) {
+      if (other === prey) continue;
+      const isThreat = prey.kind === "lizard"
+        ? other.tier > prey.tier
+        : prey.kind === "raptor" && other.kind === "trike";
+      if (!isThreat) continue;
+
+      const distance = distanceBetween(prey, other);
+      if (distance < nearestDistance) {
+        target = other;
+        nearestDistance = distance;
+      }
+    }
+
+    return target;
+  }
+
+  function resolvePreyPredation() {
+    for (let i = state.prey.length - 1; i >= 0; i -= 1) {
+      const prey = state.prey[i];
+      const predator = state.prey.find((other) => (
+        other !== prey
+        && other.kind === "trike"
+        && other.tier > prey.tier
+        && distanceBetween(prey, other) < (prey.size + other.size) * .37
+      ));
+      if (!predator) continue;
+
+      addParticles(prey.x, prey.y, prey.kind === "lizard" ? "#b7e278" : "#f29b72", 12);
+      state.prey.splice(i, 1);
+    }
+  }
+
   function updatePrey(delta) {
     state.spawnClock += delta;
     if (state.prey.length < 28 && state.spawnClock > .7) {
@@ -331,6 +400,7 @@
     }
 
     const player = state.player;
+    const playerTier = currentTier();
     for (let i = state.prey.length - 1; i >= 0; i -= 1) {
       const prey = state.prey[i];
       prey.turnTimer -= delta;
@@ -339,12 +409,10 @@
         prey.turnTimer = randomBetween(.8, 2.5);
       }
 
-      const dxToPlayer = prey.x - player.x;
-      const dyToPlayer = prey.y - player.y;
-      const distanceToPlayer = Math.hypot(dxToPlayer, dyToPlayer) || 1;
-      if (prey.tier > currentTier() && distanceToPlayer < 135) {
-        const fleeAngle = Math.atan2(dyToPlayer, dxToPlayer);
-        prey.angle += Math.atan2(Math.sin(fleeAngle - prey.angle), Math.cos(fleeAngle - prey.angle)) * Math.min(delta * 2.7, 1);
+      const threat = nearestThreat(prey, player, playerTier);
+      if (threat) steerToward(prey, threat, delta, true);
+      else if ((prey.kind === "raptor" || prey.kind === "trike") && playerTier < prey.tier) {
+        steerToward(prey, player, delta, false);
       }
 
       prey.x += Math.cos(prey.angle) * prey.speed * delta;
@@ -353,9 +421,14 @@
       if (prey.y < 26 || prey.y > HEIGHT - 26) prey.angle = -prey.angle;
       prey.x = Math.max(22, Math.min(WIDTH - 22, prey.x));
       prey.y = Math.max(26, Math.min(HEIGHT - 26, prey.y));
+    }
 
+    resolvePreyPredation();
+
+    for (let i = state.prey.length - 1; i >= 0; i -= 1) {
+      const prey = state.prey[i];
       const collisionDistance = player.scale * 20 + prey.size * .37;
-      if (distanceToPlayer < collisionDistance) {
+      if (distanceBetween(player, prey) < collisionDistance) {
         if (prey.tier <= currentTier()) {
           state.score += prey.points;
           addParticles(prey.x, prey.y, prey.kind === "lizard" ? "#b7e278" : prey.kind === "raptor" ? "#f29b72" : "#eadd83", 12);
